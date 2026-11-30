@@ -416,3 +416,40 @@ fn a_bare_repository_inside_a_work_tree_gives_its_own_names() {
         ["only-outer "]
     );
 }
+
+#[test]
+fn a_relative_git_directory_pointer_is_read_from_where_it_stands() {
+    let sandbox = Sandbox::new("submodule");
+    sandbox.repository("source", &[]);
+    let outer = sandbox.repository("outer", &[]);
+    sandbox.git(
+        &outer,
+        &[
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            "../source",
+            "sub",
+        ],
+    );
+    let submodule = outer.join("sub");
+    sandbox.git(&submodule, &["branch", "only-sub"]);
+    let pointer = std::fs::read_to_string(submodule.join(".git")).expect("pointer");
+    assert!(pointer.starts_with("gitdir: .."), "{pointer}");
+
+    assert_eq!(
+        offered("git -C outer/sub checkout only", sandbox.path(), None),
+        ["only-sub "]
+    );
+}
+
+#[test]
+fn a_file_given_as_the_directory_offers_nothing() {
+    let sandbox = Sandbox::new("file-value");
+    sandbox.repository("a", &["only-a"]);
+    sandbox.file("a/notes.txt");
+
+    assert!(offered("git -C a/notes.txt checkout ", sandbox.path(), None).is_empty());
+}
