@@ -81,8 +81,23 @@ neither `env -C` nor `sudo -D` changes where names are read from.
 
 When several references, remotes or branches that must be quoted or escaped share
 a start, the first `Tab` writes that start, but the next one no longer recognises
-the opened quote or the escape. Modified files for `git add` and `restore`,
-configuration keys and Git aliases are not completed.
+the opened quote or the escape. Configuration keys and Git aliases are not
+completed.
+
+After `git add`, `Tab` offers the files Git reports as modified, deleted or
+untracked, and the directories that hold them, one level at a time. `-u` and `-p`
+leave out untracked files. After `git restore` it offers files changed in the
+working tree, with `--staged` the staged ones, and with both options either. Other
+files are not offered, even when nothing matches. Options that can make other
+files relevant, such as `--force` or `--source`, keep all file names.
+
+For this, Git is started when `Tab` is pressed, without optional locks or file
+system monitor, and is given 500 ms. All file names are completed as before when
+Git is absent, slow or fails, when there are more than 20,000 changes or 1 MiB of
+them, and for a path that is absolute, starts with `~` or leaves the repository.
+Like `git status`, this can run the filters that the configuration of the
+repository declares: see
+[ADR-0037](decisions/0037-git-completion-remotes-stash-and-directory.md).
 
 A repository that uses the reftable backend gets no references, branches or stash
 entries. Its remotes are in `config` and should still be completed, although this
@@ -109,7 +124,8 @@ continue into it. The directory part of a path stays as typed, and the native
 separator is used on Windows. A name that holds a control character is never
 offered.
 
-Completion starts no process. It reads directories and, in a Git repository, the
+Completion starts no process, except Git after `git add` and `git restore` (see
+above). It reads directories and, in a Git repository, the
 references (`refs/`, `packed-refs`), `.git`, `commondir`, `HEAD`, `config` and the
 log of the stash (`logs/refs/stash`). Only regular files are opened, links
 followed, although a file replaced between that check and the opening is not

@@ -684,6 +684,12 @@ remotes, and `git stash pop`, `apply`, `drop` or `show` to the stash entries.
 `git branch -d` gets local branches other than the current one. After
 `git -C <dir>`, names and files come from `<dir>`.
 
+After `git add`, only modified, deleted and untracked files are offered, with the
+directories that hold them. `git restore` gets the files changed in the working
+tree, and `git restore --staged` the staged ones. Git is run for this when `Tab`
+is pressed: if it is slow, absent or fails, or with options such as `--force` or
+`--source`, all files are offered.
+
 Plugins are declarative extensions described by local manifests. `plugins list`
 shows their status and requested permissions; `plugin` is an alias for
 `plugins`. Custom commands are shortcuts from the user configuration:

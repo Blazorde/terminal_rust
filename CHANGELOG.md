@@ -14,6 +14,8 @@ All notable changes to Terminal Rust are documented in this file. Versions use
 - `Tab` completes the remotes (first argument of `git fetch`, `pull`, `push` and of `git remote remove`,
   `rename`, `show`, `prune`, `set-url`, `get-url`) and the entries of `git stash pop`, `apply`, `drop` and
   `show` (ADR-0037).
+- `Tab` after `git add` and `git restore` offers only the files Git reports as changed, staged ones with
+  `--staged`. Git is run with a short deadline; without an answer all files are offered (ADR-0037).
 - Git completion follows `git -C <dir>`, whose value completes to directories (ADR-0037).
 - The shell can be started like other shells (ADR-0034): `-c 'string' [name args...]`, `terminal_rust file args...`
   (also through `#!/usr/bin/env terminal_rust`), `-i`, `-l` / `--login` and `--`.

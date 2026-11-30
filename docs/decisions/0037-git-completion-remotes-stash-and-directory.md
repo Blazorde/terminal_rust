@@ -1,4 +1,4 @@
-# ADR-0037: Git completion of remotes, stash entries and `git -C`
+# ADR-0037: Git completion of remotes, stash entries, changed files and `git -C`
 
 - Status: Accepted
 - Date: 2026-11-26
@@ -11,12 +11,15 @@ Completes [ADR-0019](0019-git-completion.md) and
   and remotes and stash entries, left out by point 8 of ADR-0036;
 - point 2 of ADR-0019 for the first argument of `fetch`, `pull` and `push`, and
   for `git branch` when it deletes;
-- point 4 of ADR-0019 for the `git remote` and `git stash` actions listed below.
+- point 4 of ADR-0019 for the `git remote` and `git stash` actions listed below,
+  and for `git add` and `git restore`;
+- for `git add` and `git restore` only, the rules that no process is started
+  (point 7 of ADR-0036) and that Git is never started (point 3 of ADR-0019), and
+  modified files, left out by point 8 of ADR-0036.
 
-The rest still applies, including the rule that no process is started (point 7 of
-ADR-0036). Of point 3 of ADR-0019, what remains here is that Git is never started.
-With `git -C`, the search for the repository starts from the directory of `-C`,
-not from the current one.
+The rest still applies: every other completion starts no process. With `git -C`,
+the search for the repository starts from the directory of `-C`, not from the
+current one.
 
 ## Context
 
@@ -25,6 +28,10 @@ not from the current one.
 typed by hand. After `git -C dir`, only file names of the current directory were
 offered. The repository files were also read whole and whatever their type, so a
 FIFO or a link to a device in their place could block `Tab` or fill the memory.
+
+`git add <Tab>` and `git restore <Tab>` offered every file. Which ones changed
+depends on the index, the ignore rules and the contents of the files, which only
+Git reads reliably.
 
 ## Decision
 
@@ -61,10 +68,28 @@ FIFO or a link to a device in their place could block `Tab` or fill the memory.
 6. Only regular files are opened, links followed, and each read is bounded: 64 KiB
    for `.git`, `commondir` and `HEAD`, 8 MiB for `packed-refs`, 1 MiB and 1,000
    remotes for `config`, the last 256 KiB of the stash log, and 5,000 references.
-7. **Not included**: modified files for `git add` and `restore`, configuration
-   keys, Git aliases, other global options of Git (`--no-pager`, `-c`), the `-C`
-   of `env` and the `-D` of `sudo`, `git remote rm`, `set-head`, `set-branches`
-   and `update`, and `git stash branch`.
+7. After `git add` and `git restore`, Git is asked which files changed, and only
+   those are offered, one directory level at a time, even when none matches:
+   - `add`: changes of the working tree and untracked files, without the
+     untracked ones after `-u` or `-p`;
+   - `restore`: changes of the working tree; with `--staged`, staged changes;
+     with `--staged --worktree`, both.
+
+   An option keeps all file names unless it is known not to make other files
+   relevant: `--force`, `--renormalize`, `--source`, `--ours` and abbreviated
+   options are among those that keep them. `-C <dir>` and point 2 apply.
+8. The queries are `git rev-parse --show-prefix` then `git status
+   --porcelain=v1 -z --no-renames --untracked-files=all
+   --ignore-submodules=dirty`, with `--no-optional-locks`, `-c
+   core.fsmonitor=false`, `GIT_NO_LAZY_FETCH=1`, `GIT_TERMINAL_PROMPT=0`, and
+   standard input and error closed. Together they have 500 ms, each answer at
+   most 1 MiB, and at most 20,000 entries are read. On Unix, Git runs in its own
+   process group, which is killed with it. When Git is absent, slow, too verbose
+   or fails, or the path typed is absolute, starts with `~` or leaves the
+   repository, all file names are completed as before.
+9. **Not included**: configuration keys, Git aliases, other global options of
+   Git (`--no-pager`, `-c`), the `-C` of `env` and the `-D` of `sudo`, `git remote
+   rm`, `set-head`, `set-branches` and `update`, and `git stash branch`.
 
 ## Options considered
 
@@ -73,6 +98,10 @@ FIFO or a link to a device in their place could block `Tab` or fill the memory.
   starts a process on `Tab`.
 - Take the remotes from `refs/remotes`: it holds tracking branches, so a remote
   that was never fetched would be missing.
+- Compare the index with the files without Git: no process, but it would copy
+  the index formats, the ignore rules and the conversions of Git.
+- Offer all files after the changed ones, or when none matches: the changes would
+  be lost among them.
 - Fall back to the current directory when the value of `-C` is unknown: it would
   offer the names of another repository.
 
@@ -83,6 +112,20 @@ FIFO or a link to a device in their place could block `Tab` or fill the memory.
 - The names offered match what the command expects at that place.
 - A special file in place of a repository file no longer blocks `Tab` or fills the
   memory.
+- `git add` and `git restore` no longer offer files they have nothing to do with.
+
+### What a repository can still run on `Tab`
+
+`git status` reads the contents of a file whose date or size changed, through the
+`clean` or `process` filter that the attributes give it. A filter named by the
+local, global or system configuration therefore runs on `Tab`, as it does for
+`git status`. The prompt of this shell runs `git status` too, without the
+settings of point 8 ([ADR-0002](0002-non-blocking-git-detection.md)). Both kinds
+of filter in a local configuration ran in a check with Git 2.56.1, and no option
+of `git status` that turns every filter off was found. In the same checks, the `post-index-change` and `pre-commit`
+hooks did not run, nor did a filter configured only in a submodule, which does run
+without `--ignore-submodules=dirty`. A copy of an untrusted repository, its
+`.git` included, should be treated as able to run programs.
 
 ### Negative
 
@@ -101,11 +144,29 @@ FIFO or a link to a device in their place could block `Tab` or fill the memory.
   Remotes stay in `config` and should still be completed; this is deduced from the
   code and not tested.
 - A file replaced between the check of its type and its opening is not covered.
+- `Tab` can wait a little over half a second after `git add` and `git restore`, and
+  a repository that always takes longer never gets the shorter list.
+- Changes inside a submodule are not offered, only a new commit of it.
+- The path typed is compared with the names of Git as text: through a link to a
+  directory, or in another case, nothing matches.
+- Hidden files still need a leading dot. A file that has an unresolved conflict is
+  offered to `git restore`, which refuses it without `--ours`, `--theirs` or
+  `--merge`.
+- A process that Git starts and that leaves its process group, or on Windows any
+  process it starts, can outlive the deadline.
+- An old Git, from before `core.fsmonitor` accepted a boolean, would take `false`
+  for the path of a hook, and one that does not know `GIT_NO_LAZY_FETCH` would
+  ignore it. Neither case was tested, nor was a partial clone.
 
 ## Validation
 
 - Tests on real repositories made by `git init` with an isolated configuration.
 - An integration test runs, with the shell binary, the lines that `Tab` writes for
   stash entries.
-- Mutations of the main rules make tests fail.
+- Mutations of the main rules make tests fail, among them removing the file
+  system monitor setting, the submodule option and the kill of the process group.
+- Tests cover a Git that is too slow, absent or outside a repository, and a
+  repository whose monitor would run.
+- `Tab` after `git add` and `git restore` was tried with the shell in a
+  pseudo-terminal.
 - Validation was done on Linux. Nothing was run on Windows or macOS.
