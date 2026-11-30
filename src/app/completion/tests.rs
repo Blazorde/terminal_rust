@@ -271,7 +271,7 @@ fn git_subcommands_and_references_complete_through_the_helper() {
     let helper = helper_with_programs(&["git", "echo"], &[]);
     let subcommand = complete_at(&helper, "git sta");
     let reference = complete_at(&helper, "git checkout feature-l");
-    let file = complete_at(&helper, "git add feature-f");
+    let file = complete_at(&helper, "git rm feature-f");
     let other = complete_at(&helper, "echo feature-l");
 
     // Leave the fixture and release the lock before asserting.
@@ -284,7 +284,7 @@ fn git_subcommands_and_references_complete_through_the_helper() {
         (4, vec!["stash ".to_string(), "status ".to_string()])
     );
     assert_eq!(reference, (13, vec!["feature-login ".to_string()]));
-    // `git add` takes files, and so does any other command.
+    // `git rm` takes files, and so does any other command.
     assert_eq!(file.1, vec!["feature-file.txt".to_string()]);
     assert!(other.1.is_empty(), "{other:?}");
 }

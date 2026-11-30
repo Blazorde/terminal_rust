@@ -81,7 +81,7 @@ fn in_directory(
         .collect()
 }
 
-fn candidate(
+pub(super) fn candidate(
     path: &PathWord<'_>,
     mut name: String,
     is_directory: bool,

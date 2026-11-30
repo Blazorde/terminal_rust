@@ -4,8 +4,9 @@
 //! branch` is asked to delete, only the branches of the kind it deletes.
 //!
 //! They are read from the repository files (`refs/`, `packed-refs`, `HEAD`,
-//! `config` and the log of the stash), so completing never starts Git and stays
-//! instant.
+//! `config` and the log of the stash), so completing them never starts Git and
+//! stays instant. Only the files of `git add` and `git restore` come from running
+//! Git (see `changes`).
 //!
 //! After `git -C <dir>` everything that depends on a directory is read from that
 //! one, and from none when it cannot be known before the line runs.
@@ -13,6 +14,9 @@
 mod arguments;
 #[cfg(test)]
 mod branch_tests;
+#[cfg(test)]
+mod change_tests;
+mod changes;
 #[cfg(test)]
 mod directory_tests;
 #[cfg(test)]
@@ -90,6 +94,7 @@ pub(super) struct Invocation<'line, 'folders> {
     /// `None` when it cannot be known before the line runs.
     directory: Option<PathBuf>,
     home: Option<&'folders Path>,
+    runner: changes::Runner,
 }
 
 impl<'line, 'folders> Invocation<'line, 'folders> {
@@ -107,6 +112,7 @@ impl<'line, 'folders> Invocation<'line, 'folders> {
             words,
             directory,
             home: folders.home,
+            runner: changes::Runner::default(),
         }
     }
 
@@ -125,6 +131,19 @@ impl<'line, 'folders> Invocation<'line, 'folders> {
             current: self.directory.as_deref()?,
             home: self.home,
         })
+    }
+
+    /// The files to offer after `git add` and `git restore`, and where in `word`
+    /// they go. They replace the file names even when there are none. `None`
+    /// leaves the completion to the file names.
+    pub(super) fn changed_files(&self, word: &str) -> Option<(usize, Vec<Pair>)> {
+        let option = word.starts_with('-') && !self.words.command.contains(&"--");
+        if self.words.directory_next || option {
+            return None;
+        }
+        let selection = changes::selection(&self.words.command)?;
+        self.runner
+            .complete(self.directory.as_deref()?, selection, word)
     }
 
     /// Candidates for `word`, the word being typed, and where in it they go, when

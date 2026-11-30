@@ -98,6 +98,9 @@ impl ShellHelper {
         if let Some(candidates) = options::complete(git.words(), current_word) {
             return (command_start, candidates);
         }
+        if let Some((offset, candidates)) = git.changed_files(current_word) {
+            return (command_start + offset, candidates);
+        }
         for case in CASES {
             // `git ch<Tab>` and `git checkout fe<Tab>`: subcommands and references.
             if let Some((offset, candidates)) = git.complete(current_word, case) {

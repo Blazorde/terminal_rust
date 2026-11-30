@@ -315,11 +315,11 @@ fn file_names_are_those_of_the_directory() {
     let separator = MAIN_SEPARATOR;
 
     assert_eq!(
-        tab(&format!("git -C {repository} add n")),
+        tab(&format!("git -C {repository} rm n")),
         [format!("nested{separator}"), "notes.txt".to_string()]
     );
     assert_eq!(
-        tab(&format!("git -C {repository} add nested/d")),
+        tab(&format!("git -C {repository} rm nested/d")),
         ["nested/deep.txt"]
     );
     // No reference matches: the files of the directory take over.
@@ -358,7 +358,7 @@ fn nothing_is_read_for_a_directory_that_is_not_known() {
     ];
 
     // The current directory has this file.
-    assert_eq!(tab("git add Cargo.to"), ["Cargo.toml"]);
+    assert_eq!(tab("git rm Cargo.to"), ["Cargo.toml"]);
     for directory in unknown {
         let after = |rest: &str| tab(&format!("git -C {directory} {rest}"));
 

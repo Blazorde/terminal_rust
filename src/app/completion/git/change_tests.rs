@@ -1,0 +1,257 @@
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use super::test_repository::Sandbox;
+use super::*;
+use crate::app::completion::line;
+
+/// A runner that reads no configuration but the one of the sandbox.
+fn isolated(sandbox: &Sandbox) -> changes::Runner {
+    let mut environment: Vec<_> = std::env::vars_os()
+        .filter(|(name, _)| name.to_string_lossy().starts_with("GIT_"))
+        .map(|(name, _)| (name, None))
+        .collect();
+    let home = sandbox.path().join("home");
+    for (name, value) in [
+        ("HOME", home.clone()),
+        ("USERPROFILE", home.clone()),
+        ("XDG_CONFIG_HOME", home),
+        ("GIT_CONFIG_GLOBAL", sandbox.path().join("gitconfig")),
+        ("GIT_CONFIG_NOSYSTEM", "1".into()),
+    ] {
+        environment.push((name.into(), Some(value.into_os_string())));
+    }
+    changes::Runner {
+        program: None,
+        environment,
+        // The tests run side by side: the deadline of `Tab` is not what they check.
+        timeout: Duration::from_secs(30),
+    }
+}
+
+/// What replaces the word at the end of `line`, typed in `directory`. `None` when
+/// the completion is left to the file names.
+fn offered_by(runner: changes::Runner, directory: &Path, line: &str) -> Option<Vec<String>> {
+    let at = line::analyze(line);
+    let folders = Folders {
+        current: directory,
+        home: None,
+    };
+    let mut invocation = Invocation::read(&at.command, &folders);
+    invocation.runner = runner;
+    let (_, pairs) = invocation.changed_files(at.word)?;
+    Some(pairs.into_iter().map(|pair| pair.replacement).collect())
+}
+
+fn write(directory: &Path, name: &str, text: &str) {
+    std::fs::write(directory.join(name), text).expect("file");
+}
+
+/// A repository where each state of a file has one, and `clean.txt` has none.
+fn changed_repository(sandbox: &Sandbox) -> PathBuf {
+    let root = sandbox.repository("repo", &[]);
+    sandbox.directory("repo/sub/deep");
+    for name in [
+        "clean.txt",
+        "edited.txt",
+        "gone.txt",
+        "staged.txt",
+        "sub/deep/inner.txt",
+        "sub/kept.txt",
+    ] {
+        write(&root, name, "one\n");
+    }
+    write(&root, ".gitignore", "ignored.txt\n");
+    sandbox.git(&root, &["add", "."]);
+    sandbox.git(&root, &["commit", "-q", "-m", "files"]);
+    for name in ["edited.txt", "staged.txt", "sub/deep/inner.txt"] {
+        write(&root, name, "two, longer\n");
+    }
+    sandbox.git(&root, &["add", "staged.txt"]);
+    std::fs::remove_file(root.join("gone.txt")).expect("delete");
+    write(&root, "new file.txt", "new\n");
+    write(&root, "ignored.txt", "ignored\n");
+    root
+}
+
+fn names(names: &[&str]) -> Option<Vec<String>> {
+    Some(names.iter().map(|name| (*name).to_string()).collect())
+}
+
+/// `name` followed by the separator of the system, as a directory is completed.
+fn folder(name: &str) -> String {
+    format!("{name}{}", std::path::MAIN_SEPARATOR)
+}
+
+#[test]
+fn add_and_restore_get_the_files_their_command_can_act_on() {
+    let sandbox = Sandbox::new("changes");
+    let root = changed_repository(&sandbox);
+    let tab = |line: &str| offered_by(isolated(&sandbox), &root, line);
+    let spaced = if cfg!(windows) {
+        "'new file.txt'"
+    } else {
+        "new\\ file.txt"
+    };
+    let sub = folder("sub");
+
+    assert_eq!(
+        tab("git add "),
+        names(&["edited.txt", "gone.txt", spaced, &sub])
+    );
+    for line in ["git add -u ", "git add --patch ", "git restore "] {
+        assert_eq!(
+            tab(line),
+            names(&["edited.txt", "gone.txt", &sub]),
+            "{line}"
+        );
+    }
+    for line in ["git restore --staged ", "git restore -S "] {
+        assert_eq!(tab(line), names(&["staged.txt"]), "{line}");
+    }
+    assert_eq!(
+        tab("git restore -SW "),
+        names(&["edited.txt", "gone.txt", "staged.txt", &sub])
+    );
+    // A file already typed changes nothing, and a quote stays open until the end.
+    assert_eq!(tab("git add edited.txt 'new"), names(&["new file.txt'"]));
+    assert_eq!(tab("git add -- ED"), names(&["edited.txt"]));
+    // No change matches: the other files are not offered in their place.
+    assert_eq!(tab("git add clean"), names(&[]));
+}
+
+#[test]
+fn directories_are_completed_one_level_at_a_time() {
+    let sandbox = Sandbox::new("changelevels");
+    let root = changed_repository(&sandbox);
+    let tab = |directory: &Path, line: &str| offered_by(isolated(&sandbox), directory, line);
+    let deep = format!("sub/{}", "deep/");
+
+    assert_eq!(tab(&root, "git add sub/"), names(&[&deep]));
+    assert_eq!(
+        tab(&root, "git add sub/deep/"),
+        names(&["sub/deep/inner.txt"])
+    );
+    let inside = root.join("sub");
+    assert_eq!(tab(&inside, "git add d"), names(&[&folder("deep")]));
+    assert_eq!(tab(&inside, "git add ../ed"), names(&["../edited.txt"]));
+    assert_eq!(tab(sandbox.path(), "git -C repo/sub add ../st"), names(&[]));
+    assert_eq!(
+        tab(sandbox.path(), "git -C repo restore --staged "),
+        names(&["staged.txt"])
+    );
+}
+
+#[test]
+fn the_file_names_are_left_when_git_cannot_tell() {
+    let sandbox = Sandbox::new("changefallback");
+    let root = changed_repository(&sandbox);
+    let tab = |line: &str| offered_by(isolated(&sandbox), &root, line);
+
+    for line in [
+        "git add -f ",
+        "git add --force ",
+        "git add --renormalize ",
+        "git restore --source HEAD~1 ",
+        "git restore -s HEAD ",
+        "git restore --ours ",
+        "git add ../",
+        "git add /",
+        "git add ~/",
+        "git add -",
+        "git -C $dir add ",
+        "git -C ",
+        "git rm ",
+        "echo add ",
+    ] {
+        assert_eq!(tab(line), None, "{line}");
+    }
+    // Not a repository.
+    let outside = sandbox.directory("outside");
+    assert_eq!(offered_by(isolated(&sandbox), &outside, "git add "), None);
+    let mut absent = isolated(&sandbox);
+    absent.program = Some("terminal-rust-no-such-git".into());
+    assert_eq!(offered_by(absent, &root, "git add "), None);
+}
+
+#[cfg(unix)]
+fn script(sandbox: &Sandbox, name: &str, body: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = sandbox.path().join(name);
+    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("script");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("script");
+    path
+}
+
+#[cfg(unix)]
+#[test]
+fn a_slow_git_is_given_up_for_the_file_names() {
+    let sandbox = Sandbox::new("changeslow");
+    let root = changed_repository(&sandbox);
+    let mut slow = isolated(&sandbox);
+    slow.program = Some(script(&sandbox, "slow-git", "sleep 30").into_os_string());
+    slow.timeout = Duration::from_millis(300);
+    let started = Instant::now();
+
+    assert_eq!(offered_by(slow, &root, "git add "), None);
+    assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_monitor_of_a_repository_never_runs() {
+    let sandbox = Sandbox::new("changemonitor");
+    let root = changed_repository(&sandbox);
+    let trace = sandbox.path().join("ran");
+    let monitor = script(
+        &sandbox,
+        "monitor",
+        &format!("echo ran >> '{}'", trace.display()),
+    );
+    let monitor = monitor.to_str().expect("utf-8");
+    sandbox.git(&root, &["config", "core.fsmonitor", monitor]);
+    // Without the setting of the completion, this very repository runs it.
+    sandbox.git(&root, &["status"]);
+    assert!(trace.exists(), "the monitor of the fixture does not run");
+    std::fs::remove_file(&trace).expect("reset");
+
+    assert!(offered_by(isolated(&sandbox), &root, "git add ").is_some());
+
+    assert!(!trace.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_submodule_is_not_looked_into() {
+    let sandbox = Sandbox::new("changesubmodule");
+    let library = sandbox.repository("library", &[]);
+    write(&library, "f.txt", "one\n");
+    sandbox.git(&library, &["add", "."]);
+    sandbox.git(&library, &["commit", "-q", "-m", "file"]);
+    let root = sandbox.repository("repo", &[]);
+    let url = library.to_str().expect("utf-8");
+    let allow = "protocol.file.allow=always";
+    sandbox.git(&root, &["-c", allow, "submodule", "-q", "add", url, "lib"]);
+    sandbox.git(&root, &["commit", "-q", "-m", "submodule"]);
+    // A filter that only the configuration and attributes of the submodule name.
+    let trace = sandbox.path().join("ran");
+    let filter = format!("echo ran >> '{}'; cat", trace.display());
+    sandbox.git(&root.join("lib"), &["config", "filter.x.clean", &filter]);
+    write(
+        &root.join(".git/modules/lib/info"),
+        "attributes",
+        "*.txt filter=x\n",
+    );
+    write(&root.join("lib"), "f.txt", "two, longer\n");
+    write(&root.join("lib"), "f.txt", "one\n");
+    // Without the option of the completion, this very repository runs it.
+    sandbox.git(&root, &["status"]);
+    assert!(trace.exists(), "the filter of the fixture does not run");
+    std::fs::remove_file(&trace).expect("reset");
+    write(&root.join("lib"), "f.txt", "one\n");
+
+    assert!(offered_by(isolated(&sandbox), &root, "git add ").is_some());
+
+    assert!(!trace.exists());
+}
