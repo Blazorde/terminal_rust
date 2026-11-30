@@ -152,7 +152,7 @@ fn a_linked_worktree_and_a_directory_option_reach_the_shared_configuration() {
 }
 
 /// Configurations written by hand, each added to the one `git init` made.
-const HAND_WRITTEN: [&str; 24] = [
+const HAND_WRITTEN: [&str; 25] = [
     "[remote \"origin\"]\n\turl = u\n",
     "[REMOTE \"CaseKept\"]\n URL=u\n[remote \"same\"]\nurl=u\n[remote \"Same\"]\nurl=u\n",
     "[remote \"es\\\"quote\"]\nurl=u\n[remote \"back\\\\slash\"]\nurl=u\n[remote \"o\\ther\"]\nurl=u\n",
@@ -177,6 +177,7 @@ const HAND_WRITTEN: [&str; 24] = [
     "[remote \"trailing\"]\n url = u \\",
     "[remote \"\u{e9}t\u{e9}\"]\nurl=u\n[remote \"semi;colon#hash\"]\nurl=u\n",
     "[remote \"key-only-at-end\"]\n prune",
+    "[remote \"commented\"]\n# two words\n; two more\n[remote \"after\"]\nurl=u\n",
 ];
 
 #[test]
@@ -236,6 +237,9 @@ fn a_line_git_would_reject_ends_the_reading() {
         "key value\n",
         "x = \"open\n",
         "x = \\q\n",
+        "[remote \"a\\\nb\"]\n",
+        "[remote \"a\nb\"]\n",
+        "[remote \"tail\"x\n",
     ] {
         let config =
             format!("[remote \"before\"]\nurl=u\n[alias]\n{rejected}[remote \"beyond\"]\nurl=u\n");
@@ -338,4 +342,13 @@ fn a_hostile_name_is_neither_run_nor_read_as_an_option() {
         .collect();
     read_back.sort();
     assert_eq!(read_back, names);
+}
+
+#[test]
+fn a_remote_without_a_name_is_not_offered() {
+    let sandbox = Sandbox::new("remote-unnamed");
+    let project = sandbox.repository("project", &[]);
+    fs::write(project.join(".git/config"), "[remote \"\"]\nurl=u\n").expect("config");
+
+    assert_eq!(remotes::list(&project), Vec::<String>::new());
 }
