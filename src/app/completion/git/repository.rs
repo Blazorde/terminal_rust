@@ -117,8 +117,17 @@ pub(super) fn enter(from: &Path, value: &str) -> Option<PathBuf> {
     target.ok().filter(|target| target.is_dir())
 }
 
-/// The Git directory of the working tree around `directory`, the one that holds its
-/// `HEAD`: its `.git`, or for a linked worktree and a submodule the one it names.
+/// Whether `directory` is itself a Git directory, as in a bare repository.
+fn is_git_directory(directory: &Path) -> bool {
+    // `HEAD` may be a symbolic link to a ref that has no file.
+    fs::symlink_metadata(directory.join("HEAD")).is_ok_and(|head| !head.is_dir())
+        && directory.join("objects").is_dir()
+        && directory.join("refs").is_dir()
+}
+
+/// The Git directory of the repository around `directory`, the one that holds its
+/// `HEAD`: its `.git`, for a linked worktree and a submodule the one it names, or a
+/// directory that is one itself.
 pub(super) fn locate_worktree(directory: &Path) -> Option<PathBuf> {
     let mut current = Some(directory);
     while let Some(candidate) = current {
@@ -131,6 +140,9 @@ pub(super) fn locate_worktree(directory: &Path) -> Option<PathBuf> {
             let text = read_pointer(&dot_git)?;
             let target = text.trim().strip_prefix("gitdir:")?.trim();
             return Some(candidate.join(target));
+        }
+        if is_git_directory(candidate) {
+            return Some(candidate.to_path_buf());
         }
         current = candidate.parent();
     }

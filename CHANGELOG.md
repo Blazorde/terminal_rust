@@ -50,6 +50,8 @@ All notable changes to Terminal Rust are documented in this file. Versions use
 
 ### Fixed
 
+- In a bare repository or another Git directory, even one inside a work tree, Git completion reads the
+  names of that repository and no longer those of the enclosing one.
 - `Tab` could stay blocked or fill the memory when a file of a Git repository was a FIFO or a link to a
   device.
 - A program started by a redirected or piped function, or through `time`, `command` or an alias, now writes

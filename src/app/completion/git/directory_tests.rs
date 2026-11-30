@@ -368,3 +368,51 @@ fn nothing_is_read_for_a_directory_that_is_not_known() {
         assert_eq!(after("commit --am"), ["--amend "], "{directory}");
     }
 }
+
+#[test]
+fn a_bare_repository_inside_a_work_tree_gives_its_own_names() {
+    let sandbox = Sandbox::new("bare");
+    let outer = sandbox.repository("outer", &["only-outer"]);
+    sandbox.git(&outer, &["remote", "add", "outer-remote", "elsewhere"]);
+    sandbox.repository("source", &["only-mirror"]);
+    sandbox.git(
+        &outer,
+        &["clone", "-q", "--bare", "../source", "mirror.git"],
+    );
+    let mirror = outer.join("mirror.git");
+    let hooks = sandbox.directory("outer/mirror.git/hooks");
+
+    assert_eq!(
+        offered("git -C mirror.git branch -d only", &outer, None),
+        ["only-mirror "]
+    );
+    assert_eq!(
+        offered("git -C mirror.git remote remove ", &outer, None),
+        ["origin "]
+    );
+    for current in [&mirror, &hooks] {
+        assert_eq!(
+            offered("git branch -d only", current, None),
+            ["only-mirror "],
+            "{}",
+            current.display()
+        );
+    }
+    // As written by `core.preferSymlinkRefs` before the first commit of a branch.
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(mirror.join("HEAD")).expect("HEAD");
+        std::os::unix::fs::symlink("refs/heads/unborn", mirror.join("HEAD")).expect("HEAD");
+        assert_eq!(
+            offered("git branch -d only", &mirror, None),
+            ["only-mirror "]
+        );
+    }
+    // A file named `HEAD` alone does not make a Git directory.
+    sandbox.directory("outer/notes");
+    sandbox.file("outer/notes/HEAD");
+    assert_eq!(
+        offered("git -C notes branch -d only", &outer, None),
+        ["only-outer "]
+    );
+}
