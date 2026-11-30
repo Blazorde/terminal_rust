@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::test_repository::Sandbox;
 use super::*;
@@ -192,7 +192,7 @@ fn a_slow_git_is_given_up_for_the_file_names() {
     let mut slow = isolated(&sandbox);
     slow.program = Some(script(&sandbox, "slow-git", "sleep 30").into_os_string());
     slow.timeout = Duration::from_millis(300);
-    let started = Instant::now();
+    let started = std::time::Instant::now();
 
     assert_eq!(offered_by(slow, &root, "git add "), None);
     assert!(started.elapsed() < Duration::from_secs(10));
