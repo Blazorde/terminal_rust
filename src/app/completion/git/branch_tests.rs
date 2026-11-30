@@ -374,3 +374,14 @@ fn the_current_branch_is_matched_without_case_only_where_files_are() {
     };
     assert_eq!(references::local_branches(&project), expected);
 }
+
+#[test]
+fn where_case_is_ignored_an_uppercase_ref_can_be_the_current_branch() {
+    let sandbox = Sandbox::new("branch-upper");
+    let project = sandbox.repository("project", &["Topic"]);
+    let mut names: BTreeSet<String> = references::list(&project).into_iter().collect();
+
+    references::remove_current(&mut names, "topic", true);
+
+    assert_eq!(names.into_iter().collect::<Vec<_>>(), ["main"]);
+}

@@ -1,10 +1,11 @@
 //! Reading the files of a repository: `Tab` must neither block nor fill the
 //! memory, whatever stands where a file is expected.
 
+use std::collections::BTreeSet;
 use std::fs;
 
 use super::references::{self, MAX_PACKED_BYTES};
-use super::repository::{locate, read_head, text_lines};
+use super::repository::{collect_loose, locate, read_head, text_lines};
 use super::test_repository::Sandbox;
 
 const SHA: &str = "1111111111111111111111111111111111111111";
@@ -90,6 +91,40 @@ fn an_oversized_pointer_file_is_not_followed() {
     let pointer = fs::read_to_string(&dot_git).expect("pointer");
     fs::write(&dot_git, format!("{}{padding}", pointer.trim_end())).expect("fixture");
     assert_eq!(locate(&linked), None);
+}
+
+#[test]
+fn the_number_of_references_is_bounded() {
+    let sandbox = Sandbox::new("many-packed");
+    let project = sandbox.repository("project", &[]);
+    let packed: String = (0..5_001)
+        .map(|number| format!("{SHA} refs/heads/b{number:05}\n"))
+        .collect();
+    fs::write(project.join(".git/packed-refs"), packed).expect("packed-refs");
+
+    assert_eq!(references::list(&project).len(), 5_000);
+}
+
+#[test]
+fn loose_files_are_collected_up_to_the_limit_across_directories() {
+    let sandbox = Sandbox::new("loose-limit");
+    let project = sandbox.repository("project", &["a/one", "a/two", "b/three"]);
+    let mut names = BTreeSet::new();
+
+    collect_loose(&project.join(".git/refs/heads"), &mut names, 2);
+
+    assert_eq!(names.len(), 2, "{names:?}");
+}
+
+#[test]
+fn a_packed_namespace_that_only_starts_alike_is_not_offered() {
+    let sandbox = Sandbox::new("alike");
+    let project = sandbox.repository("project", &[]);
+    sandbox.git(&project, &["update-ref", "refs/headsold/x", "HEAD"]);
+    sandbox.git(&project, &["pack-refs", "--all"]);
+
+    assert_eq!(references::list(&project), ["main"]);
+    assert_eq!(references::local_branches(&project), Vec::<String>::new());
 }
 
 #[cfg(unix)]
