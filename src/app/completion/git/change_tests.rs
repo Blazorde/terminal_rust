@@ -255,3 +255,80 @@ fn a_submodule_is_not_looked_into() {
 
     assert!(!trace.exists());
 }
+
+/// The arguments of the line the shell reads, none of them a pattern of its own.
+fn words(line: &str) -> Vec<String> {
+    let words = crate::app::parser::parse_words(line, &|_| None).expect("words");
+    assert!(words.iter().all(|word| word.pattern.is_none()), "{line}");
+    words.into_iter().skip(1).map(|word| word.text).collect()
+}
+
+#[test]
+fn a_name_git_would_read_otherwise_changes_that_file_only() {
+    let others = ["ab", "bc", "i.tsx"];
+    let mut cases = vec!["-A", "--force", "[id].tsx"];
+    if cfg!(unix) {
+        cases.extend([":(top)", ":!zz", "*", "a?", "b\\c"]);
+    }
+    for name in cases {
+        for command in ["add", "restore"] {
+            let sandbox = Sandbox::new("pathspec");
+            let root = sandbox.repository("repo", &[]);
+            let all: Vec<&str> = others.into_iter().chain([name]).collect();
+            for file in &all {
+                write(&root, file, "one\n");
+            }
+            sandbox.git(&root, &["--literal-pathspecs", "add", "."]);
+            sandbox.git(&root, &["commit", "-q", "-m", "files"]);
+            for file in &all {
+                write(&root, file, "two, longer\n");
+            }
+
+            let line = format!("git {command} ");
+            let mut offered = offered_by(isolated(&sandbox), &root, &line).expect("answer");
+            offered.retain(|word| !others.contains(&word.as_str()));
+            assert_eq!(offered.len(), 1, "{name}: {offered:?}");
+            let arguments = words(&format!("{line}{}", offered[0]));
+            let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+            sandbox.git(&root, &arguments);
+
+            let status = sandbox.git_output(&root, &["status", "--porcelain"]);
+            let touched = status
+                .lines()
+                .filter(|entry| match command {
+                    "add" => entry.starts_with("M "),
+                    _ => entry.starts_with(" M"),
+                })
+                .count();
+            // `add` stages one file; `restore` leaves all the others changed.
+            let wanted = if command == "add" { 1 } else { others.len() };
+            assert_eq!(touched, wanted, "{command} {name}: {status}");
+        }
+    }
+}
+
+#[test]
+fn a_pattern_directory_stays_exact_and_an_ambiguous_name_is_not_offered() {
+    let sandbox = Sandbox::new("pathspec-folder");
+    let root = sandbox.repository("repo", &[]);
+    sandbox.directory("repo/[id]");
+    sandbox.directory("repo/i");
+    write(&root, "[id]/-x", "new\n");
+    write(&root, "i/-x", "new\n");
+
+    let tab = |line: &str| offered_by(isolated(&sandbox), &root, line).expect("answer");
+    let folder_word = tab("git add [");
+    assert_eq!(folder_word.len(), 1, "{folder_word:?}");
+    let file_word = tab(&format!("git add {}", folder_word[0]));
+    assert_eq!(file_word.len(), 1, "{file_word:?}");
+    let arguments = words(&format!("git add {}", file_word[0]));
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    sandbox.git(&root, &arguments);
+    let staged = sandbox.git_output(&root, &["diff", "--cached", "--name-only"]);
+    assert_eq!(staged, "[id]/-x\n");
+
+    // Git would take the file named like the pattern too.
+    write(&root, "[[]z", "new\n");
+    write(&root, "[z", "new\n");
+    assert_eq!(tab("git add [z"), Vec::<String>::new());
+}

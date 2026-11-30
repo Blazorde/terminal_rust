@@ -155,7 +155,17 @@ impl Runner {
         // `git status` names the files from the top of the working tree.
         let prefix = self.output(directory, &["rev-parse", "--show-prefix"], deadline)?;
         let prefix = std::str::from_utf8(&prefix).ok()?.trim_end_matches('\n');
-        let base = from_top(prefix, &path.directory, cfg!(windows))?;
+        let windows = cfg!(windows);
+        let written = from_top(prefix, &path.directory, windows)?;
+        let base = from_top(prefix, &unescape(&path.directory, windows), windows)?;
+        // A directory typed so that Git reads something else is not completed.
+        let separator = |character| character == '/' || (windows && character == '\\');
+        if path.directory.starts_with(['-', ':'])
+            || (path.directory.split(separator))
+                .any(|part| escape(&unescape(part, windows), windows) != part)
+        {
+            return Some((path.start, Vec::new()));
+        }
         let status = self.output(
             directory,
             &[
@@ -172,7 +182,11 @@ impl Runner {
         let names = names_under(&status, &base, selection)?;
         let found = CASES
             .into_iter()
-            .map(|case| candidates(&names, &path, case))
+            .map(|case| {
+                candidates(&names, &path, case, |name| {
+                    pathspec(&status, &base, &written, name, windows)
+                })
+            })
             .find(|found| !found.is_empty())
             .unwrap_or_default();
         Some((path.start, found))
@@ -229,16 +243,89 @@ fn names_under(
     Some(names)
 }
 
-fn candidates(names: &BTreeSet<(String, bool)>, path: &PathWord<'_>, case: Case) -> Vec<Pair> {
+/// `name` as a pattern that Git matches with this name only.
+fn escape(name: &str, windows: bool) -> String {
+    let mut escaped = String::new();
+    for character in name.chars() {
+        match character {
+            '*' | '?' | '[' => escaped.extend(['[', character, ']']),
+            '\\' if !windows => escaped.push_str(r"[\\]"),
+            _ => escaped.push(character),
+        }
+    }
+    escaped
+}
+
+fn unescape(path: &str, windows: bool) -> String {
+    let path = path.replace("[*]", "*").replace("[?]", "?");
+    let path = if windows {
+        path
+    } else {
+        path.replace(r"[\\]", r"\")
+    };
+    path.replace("[[]", "[")
+}
+
+/// What to write after the typed directory so that Git acts on `name` only
+/// (ADR-0037). `None` when Git would also take another file for it.
+fn pathspec(
+    status: &[u8],
+    base: &[String],
+    written: &[String],
+    name: &str,
+    windows: bool,
+) -> Option<String> {
+    let escaped = escape(name, windows);
+    // Git also compares a pattern as it is written.
+    let literal: Vec<&str> = written
+        .iter()
+        .map(String::as_str)
+        .chain([escaped.as_str()])
+        .collect();
+    let real = base.iter().map(String::as_str).chain([name]);
+    let taken = || {
+        status.split(|&byte| byte == 0).any(|entry| {
+            let Some(path) = entry.get(3..) else {
+                return false;
+            };
+            let mut parts = path.split(|&byte| byte == b'/');
+            literal
+                .iter()
+                .all(|wanted| parts.next() == Some(wanted.as_bytes()))
+        })
+    };
+    (literal.iter().copied().eq(real) || !taken()).then_some(escaped)
+}
+
+fn candidates(
+    names: &BTreeSet<(String, bool)>,
+    path: &PathWord<'_>,
+    case: Case,
+    pathspec: impl Fn(&str) -> Option<String>,
+) -> Vec<Pair> {
     let separator = path.separator.unwrap_or(MAIN_SEPARATOR);
     names
         .iter()
         .filter(|(name, _)| {
             let hidden = name.starts_with('.') && !path.name.starts_with('.');
-            !hidden && case.starts_with(name, &path.name)
+            // What `Tab` already wrote of a pattern still names its file.
+            let typed = case.starts_with(name, &path.name)
+                || case.starts_with(&escape(name, cfg!(windows)), &path.name);
+            !hidden && typed
         })
         .filter_map(|(name, is_directory)| {
-            files::candidate(path, name.clone(), *is_directory, separator, cfg!(windows))
+            let mut written = pathspec(name)?;
+            // A first `-` makes an option, a first `:` pathspec magic.
+            if path.directory.is_empty() && written.starts_with(['-', ':']) {
+                written.insert_str(0, "./");
+            }
+            let mut pair =
+                files::candidate(path, written, *is_directory, separator, cfg!(windows))?;
+            pair.display = name.clone();
+            if *is_directory {
+                pair.display.push(MAIN_SEPARATOR);
+            }
+            Some(pair)
         })
         .collect()
 }

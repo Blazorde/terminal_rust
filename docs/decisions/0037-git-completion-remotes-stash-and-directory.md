@@ -91,6 +91,14 @@ Git reads reliably.
    Git (`--no-pager`, `-c`), the `-C` of `env` and the `-D` of `sudo`, `git remote
    rm`, `set-head`, `set-branches` and `update`, and `git stash branch`.
 
+For `git add` and `git restore`, the line written must make Git act on the file
+chosen and on no other. A name that starts with `-` or `:` gets `./` in front.
+`*`, `?` and `[`, and `\` outside Windows, are written `[*]`, `[?]`, `[[]` and
+`[\\]`. A name is not offered when `git status` reports another file that the
+written form also names as it is, and nothing is offered after a typed directory
+that Git would read as an option or a pattern. Ordinary file completion does not
+do this.
+
 ## Options considered
 
 - Ask Git (`git remote`, `git stash list`, `git branch`): follows the included and
