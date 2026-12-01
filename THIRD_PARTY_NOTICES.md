@@ -18,27 +18,23 @@ CI rejects a stale inventory with `npm run notices:check --prefix desktop`.
 
 | Ecosystem | Package | Version | Declared license | Source |
 | --- | --- | --- | --- | --- |
-| npm | @emnapi/core | 2.0.0-beta.2 | MIT | https://www.npmjs.com/package/@emnapi/core |
-| npm | @emnapi/runtime | 2.0.0-beta.2 | MIT | https://www.npmjs.com/package/@emnapi/runtime |
-| npm | @emnapi/wasi-threads | 2.2.0 | MIT | https://www.npmjs.com/package/@emnapi/wasi-threads |
-| npm | @napi-rs/wasm-runtime | 1.2.6 | MIT | https://www.npmjs.com/package/@napi-rs/wasm-runtime |
-| npm | @oxc-project/types | 0.156.0 | MIT | https://www.npmjs.com/package/@oxc-project/types |
-| npm | @rolldown/binding-android-arm-eabi | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm-eabi |
-| npm | @rolldown/binding-android-arm64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm64 |
-| npm | @rolldown/binding-darwin-arm64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-arm64 |
-| npm | @rolldown/binding-darwin-x64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-x64 |
-| npm | @rolldown/binding-freebsd-x64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-freebsd-x64 |
-| npm | @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm-gnueabihf |
-| npm | @rolldown/binding-linux-arm64-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-gnu |
-| npm | @rolldown/binding-linux-arm64-musl | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-musl |
-| npm | @rolldown/binding-linux-ppc64-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-ppc64-gnu |
-| npm | @rolldown/binding-linux-s390x-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-s390x-gnu |
-| npm | @rolldown/binding-linux-x64-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-gnu |
-| npm | @rolldown/binding-linux-x64-musl | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-musl |
-| npm | @rolldown/binding-openharmony-arm64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-openharmony-arm64 |
-| npm | @rolldown/binding-wasm32-wasi | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-wasm32-wasi |
-| npm | @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-arm64-msvc |
-| npm | @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-x64-msvc |
+| npm | @oxc-project/types | 0.160.0 | MIT | https://www.npmjs.com/package/@oxc-project/types |
+| npm | @rolldown/binding-android-arm-eabi | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm-eabi |
+| npm | @rolldown/binding-android-arm64 | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm64 |
+| npm | @rolldown/binding-darwin-arm64 | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-arm64 |
+| npm | @rolldown/binding-darwin-x64 | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-x64 |
+| npm | @rolldown/binding-freebsd-x64 | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-freebsd-x64 |
+| npm | @rolldown/binding-linux-arm-gnueabihf | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm-gnueabihf |
+| npm | @rolldown/binding-linux-arm64-gnu | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-gnu |
+| npm | @rolldown/binding-linux-arm64-musl | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-musl |
+| npm | @rolldown/binding-linux-ppc64-gnu | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-ppc64-gnu |
+| npm | @rolldown/binding-linux-s390x-gnu | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-s390x-gnu |
+| npm | @rolldown/binding-linux-x64-gnu | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-gnu |
+| npm | @rolldown/binding-linux-x64-musl | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-musl |
+| npm | @rolldown/binding-openharmony-arm64 | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-openharmony-arm64 |
+| npm | @rolldown/binding-wasm32-wasi | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-wasm32-wasi |
+| npm | @rolldown/binding-win32-arm64-msvc | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-arm64-msvc |
+| npm | @rolldown/binding-win32-x64-msvc | 1.3.4 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-x64-msvc |
 | npm | @rolldown/pluginutils | 1.0.1 | MIT | https://www.npmjs.com/package/@rolldown/pluginutils |
 | npm | @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://www.npmjs.com/package/@tauri-apps/api |
 | npm | @tauri-apps/cli-darwin-arm64 | 2.12.6 | Apache-2.0 OR MIT | https://www.npmjs.com/package/@tauri-apps/cli-darwin-arm64 |
@@ -53,9 +49,8 @@ CI rejects a stale inventory with `npm run notices:check --prefix desktop`.
 | npm | @tauri-apps/cli-win32-ia32-msvc | 2.12.6 | Apache-2.0 OR MIT | https://www.npmjs.com/package/@tauri-apps/cli-win32-ia32-msvc |
 | npm | @tauri-apps/cli-win32-x64-msvc | 2.12.6 | Apache-2.0 OR MIT | https://www.npmjs.com/package/@tauri-apps/cli-win32-x64-msvc |
 | npm | @tauri-apps/cli | 2.12.6 | Apache-2.0 OR MIT | https://www.npmjs.com/package/@tauri-apps/cli |
-| npm | @tybys/wasm-util | 0.10.5 | MIT | https://www.npmjs.com/package/@tybys/wasm-util |
 | npm | @types/react-dom | 19.3.0 | MIT | https://www.npmjs.com/package/@types/react-dom |
-| npm | @types/react | 19.3.0 | MIT | https://www.npmjs.com/package/@types/react |
+| npm | @types/react | 19.3.3 | MIT | https://www.npmjs.com/package/@types/react |
 | npm | @typescript/typescript-aix-ppc64 | 7.0.2 | Apache-2.0 | https://www.npmjs.com/package/@typescript/typescript-aix-ppc64 |
 | npm | @typescript/typescript-darwin-arm64 | 7.0.2 | Apache-2.0 | https://www.npmjs.com/package/@typescript/typescript-darwin-arm64 |
 | npm | @typescript/typescript-darwin-x64 | 7.0.2 | Apache-2.0 | https://www.npmjs.com/package/@typescript/typescript-darwin-x64 |
@@ -96,18 +91,18 @@ CI rejects a stale inventory with `npm run notices:check --prefix desktop`.
 | npm | lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | https://www.npmjs.com/package/lightningcss-win32-x64-msvc |
 | npm | lightningcss | 1.33.0 | MPL-2.0 | https://www.npmjs.com/package/lightningcss |
 | npm | nanoid | 3.3.20 | MIT | https://www.npmjs.com/package/nanoid |
+| npm | napi-windows-process-start-time | 0.1.0 | MIT | https://www.npmjs.com/package/napi-windows-process-start-time |
 | npm | picocolors | 1.1.1 | ISC | https://www.npmjs.com/package/picocolors |
 | npm | picomatch | 4.0.7 | MIT | https://www.npmjs.com/package/picomatch |
-| npm | postcss | 8.5.32 | MIT | https://www.npmjs.com/package/postcss |
+| npm | postcss | 8.5.33 | MIT | https://www.npmjs.com/package/postcss |
 | npm | react-dom | 19.3.1 | MIT | https://www.npmjs.com/package/react-dom |
 | npm | react | 19.3.1 | MIT | https://www.npmjs.com/package/react |
-| npm | rolldown | 1.2.19 | MIT | https://www.npmjs.com/package/rolldown |
+| npm | rolldown | 1.3.4 | MIT | https://www.npmjs.com/package/rolldown |
 | npm | scheduler | 0.28.0 | MIT | https://www.npmjs.com/package/scheduler |
-| npm | source-map-js | 1.2.2 | BSD-3-Clause | https://www.npmjs.com/package/source-map-js |
+| npm | source-map-js | 1.2.4 | BSD-3-Clause | https://www.npmjs.com/package/source-map-js |
 | npm | tinyglobby | 0.2.17 | MIT | https://www.npmjs.com/package/tinyglobby |
-| npm | tslib | 2.9.1 | 0BSD | https://www.npmjs.com/package/tslib |
 | npm | typescript | 7.0.2 | Apache-2.0 | https://www.npmjs.com/package/typescript |
-| npm | vite | 8.3.8 | MIT | https://www.npmjs.com/package/vite |
+| npm | vite | 8.4.0 | MIT | https://www.npmjs.com/package/vite |
 | Rust | accesskit | 0.24.1 | MIT OR Apache-2.0 | https://github.com/AccessKit/accesskit |
 | Rust | accesskit | 0.25.2 | MIT OR Apache-2.0 | https://github.com/AccessKit/accesskit |
 | Rust | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://github.com/oyvindln/adler2 |
@@ -344,15 +339,15 @@ CI rejects a stale inventory with `npm run notices:check --prefix desktop`.
 | Rust | javascriptcore-rs-sys | 1.1.1 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
 | Rust | javascriptcore-rs | 1.1.2 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
 | Rust | jiff-core | 0.1.8 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-core | 1.0.1 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
+| Rust | jiff-core | 1.0.2 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jiff-static | 0.2.46 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-static | 1.0.1 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
+| Rust | jiff-static | 1.0.3 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jiff-tzdb-platform | 0.1.3 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jiff-tzdb-platform | 1.0.0 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jiff-tzdb | 0.1.9 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jiff-tzdb | 1.0.0 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jiff | 0.2.46 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff | 1.0.1 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
+| Rust | jiff | 1.0.3 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jni-macros | 0.22.4 | MIT OR Apache-2.0 | https://github.com/jni-rs/jni-rs |
 | Rust | jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 | https://github.com/jni-rs/jni-sys |
 | Rust | jni-sys | 0.3.1 | MIT OR Apache-2.0 | https://github.com/jni-rs/jni-sys |
@@ -538,7 +533,7 @@ CI rejects a stale inventory with `npm run notices:check --prefix desktop`.
 | Rust | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
 | Rust | servo_arc | 0.4.3 | MIT OR Apache-2.0 | https://github.com/servo/stylo |
 | Rust | sha2 | 0.10.9 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
-| Rust | sha2 | 0.11.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
+| Rust | sha2 | 0.11.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | Rust | shared_library | 0.1.9 | Apache-2.0/MIT | https://github.com/tomaka/shared_library/ |
 | Rust | shell-words | 1.1.1 | MIT/Apache-2.0 | https://github.com/tmiasko/shell-words |
 | Rust | shlex | 2.0.1 | MIT OR Apache-2.0 | https://github.com/comex/rust-shlex |
@@ -604,10 +599,10 @@ CI rejects a stale inventory with `npm run notices:check --prefix desktop`.
 | Rust | toml_edit | 0.19.15 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | Rust | toml_edit | 0.20.2 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | Rust | toml_edit | 0.25.17+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
-| Rust | toml_parser | 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
+| Rust | toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | Rust | toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | Rust | toml | 0.8.2 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
-| Rust | toml | 1.2.1+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
+| Rust | toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | Rust | tower-http | 0.6.11 | MIT | https://github.com/tower-rs/tower-http |
 | Rust | tower-layer | 0.3.3 | MIT | https://github.com/tower-rs/tower |
 | Rust | tower-service | 0.3.3 | MIT | https://github.com/tower-rs/tower |
