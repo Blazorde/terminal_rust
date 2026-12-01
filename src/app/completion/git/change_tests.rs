@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use super::test_repository::Sandbox;
 use super::*;
-use crate::app::completion::line;
+use crate::app::completion::{line, listing};
 
 /// A runner that reads no configuration but the one of the sandbox.
 fn isolated(sandbox: &Sandbox) -> changes::Runner {
@@ -29,9 +29,9 @@ fn isolated(sandbox: &Sandbox) -> changes::Runner {
     }
 }
 
-/// What replaces the word at the end of `line`, typed in `directory`. `None` when
-/// the completion is left to the file names.
-fn offered_by(runner: changes::Runner, directory: &Path, line: &str) -> Option<Vec<String>> {
+/// Where in `line`, typed in `directory`, the candidates go, and what they put
+/// there. `None` when the completion is left to the file names.
+fn answer(runner: changes::Runner, directory: &Path, line: &str) -> Option<(usize, Vec<String>)> {
     let at = line::analyze(line);
     let folders = Folders {
         current: directory,
@@ -39,8 +39,27 @@ fn offered_by(runner: changes::Runner, directory: &Path, line: &str) -> Option<V
     };
     let mut invocation = Invocation::read(&at.command, &folders);
     invocation.runner = runner;
-    let (_, pairs) = invocation.changed_files(at.word)?;
-    Some(pairs.into_iter().map(|pair| pair.replacement).collect())
+    let (start, pairs) = invocation.changed_files(at.word)?;
+    let replacements = pairs.into_iter().map(|pair| pair.replacement).collect();
+    Some((at.start + start, replacements))
+}
+
+/// What replaces the word at the end of `line`.
+fn offered_by(runner: changes::Runner, directory: &Path, line: &str) -> Option<Vec<String>> {
+    answer(runner, directory, line).map(|(_, replacements)| replacements)
+}
+
+/// `line` as the editor leaves it with each candidate. An opening quote can stay
+/// in front of what is replaced, and is part of the line the shell reads.
+fn completed(runner: changes::Runner, directory: &Path, line: &str) -> Vec<String> {
+    let (start, replacements) = answer(runner, directory, line).expect("answer");
+    replacements
+        .iter()
+        .map(|replacement| {
+            let inserted = listing::without_dangling_escape(replacement);
+            format!("{}{inserted}", &line[..start])
+        })
+        .collect()
 }
 
 fn write(directory: &Path, name: &str, text: &str) {
@@ -316,16 +335,19 @@ fn a_pattern_directory_stays_exact_and_an_ambiguous_name_is_not_offered() {
     write(&root, "[id]/-x", "new\n");
     write(&root, "i/-x", "new\n");
 
-    let tab = |line: &str| offered_by(isolated(&sandbox), &root, line).expect("answer");
-    let folder_word = tab("git add [");
-    assert_eq!(folder_word.len(), 1, "{folder_word:?}");
-    let file_word = tab(&format!("git add {}", folder_word[0]));
-    assert_eq!(file_word.len(), 1, "{file_word:?}");
-    let arguments = words(&format!("git add {}", file_word[0]));
-    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    sandbox.git(&root, &arguments);
-    let staged = sandbox.git_output(&root, &["diff", "--cached", "--name-only"]);
-    assert_eq!(staged, "[id]/-x\n");
+    let tab = |line: &str| completed(isolated(&sandbox), &root, line);
+    for typed in ["git add [", "git add '["] {
+        let folder_line = tab(typed);
+        assert_eq!(folder_line.len(), 1, "{folder_line:?}");
+        let file_line = tab(&folder_line[0]);
+        assert_eq!(file_line.len(), 1, "{file_line:?}");
+        let arguments = words(&file_line[0]);
+        let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+        sandbox.git(&root, &arguments);
+        let staged = sandbox.git_output(&root, &["diff", "--cached", "--name-only"]);
+        assert_eq!(staged, "[id]/-x\n", "{typed}");
+        sandbox.git(&root, &["reset", "-q"]);
+    }
 
     // Git would take the file named like the pattern too.
     write(&root, "[[]z", "new\n");
