@@ -91,11 +91,11 @@ working tree, with `--staged` the staged ones, and with both options either. Oth
 files are not offered, even when nothing matches. Options that can make other
 files relevant, such as `--force` or `--source`, keep all file names.
 
-The line written makes Git act on the chosen name only. A name Git would read as
-an option or a pattern gets `./` in front or its `*`, `?` and `[` between
-brackets. A directory named with such a character, as `[id]/`, is written
-`':(literal)[id]'/`, and `Tab` goes on inside it. Outside Windows the same applies
-to `\`.
+For a changed file offered from Git's answer, the line written makes Git act on
+that file only. A name Git would read as an option or a pattern gets `./` in front
+or its `*`, `?` and `[` between brackets. A directory named with such a character,
+as `[id]/`, is written `':(literal)[id]'/`, and `Tab` goes on inside it. Outside
+Windows the same applies to `\`.
 
 For this, Git is started when `Tab` is pressed, without optional locks or file
 system monitor, and is given 500 ms. All file names are completed as before when
@@ -104,6 +104,11 @@ them, and for a path that is absolute, starts with `~` or leaves the repository.
 Like `git status`, this can run the filters that the configuration of the
 repository declares: see
 [ADR-0037](decisions/0037-git-completion-remotes-stash-and-directory.md).
+
+When all file names are completed, for one of these reasons or because of an option
+such as `--source` or `--force`, they are written as they are and Git may read one
+as a pattern: `git restore --source HEAD '[<Tab>` writes `'[id].tsx'`, which also
+restores `i.tsx` and loses its changes.
 
 A repository that uses the reftable backend gets no references, branches or stash
 entries. Its remotes are in `config` and should still be completed, although this

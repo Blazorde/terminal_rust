@@ -104,8 +104,9 @@ directory to the files in it, and refuses `git add '[[]id]/'`. A directory whose
 name holds one of those characters, and what is completed inside it, is written
 `:(literal)` followed by the typed path and the real names, quoted, as in
 `':(literal)[id]'/`. On Windows the `\` of the typed directory become `/` when
-`:(literal)` is first put in front. A word that starts with `:(literal)` is
-completed with real names only.
+`:(literal)` is first put in front. A quoted word that starts with `:(literal)` is
+completed with real names only. Without a quote the word is cut at `(`, and
+`:(literal)` is not recognised.
 
 ## Options considered
 
