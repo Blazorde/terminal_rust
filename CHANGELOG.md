@@ -16,7 +16,8 @@ All notable changes to Terminal Rust are documented in this file. Versions use
   `show` (ADR-0037).
 - `Tab` after `git add` and `git restore` offers only the files Git reports as changed, staged ones with
   `--staged`. Git is run with a short deadline; without an answer all files are offered (ADR-0037). A name
-  that Git would read as an option or a pattern is written so that it takes that file only.
+  that Git would read as an option or a pattern is written so that it takes that file only; a directory
+  such as `[id]/` is written `':(literal)[id]'/`.
 - Git completion follows `git -C <dir>`, whose value completes to directories (ADR-0037).
 - The shell can be started like other shells (ADR-0034): `-c 'string' [name args...]`, `terminal_rust file args...`
   (also through `#!/usr/bin/env terminal_rust`), `-i`, `-l` / `--login` and `--`.

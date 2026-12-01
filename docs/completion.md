@@ -91,6 +91,12 @@ working tree, with `--staged` the staged ones, and with both options either. Oth
 files are not offered, even when nothing matches. Options that can make other
 files relevant, such as `--force` or `--source`, keep all file names.
 
+The line written makes Git act on the chosen name only. A name Git would read as
+an option or a pattern gets `./` in front or its `*`, `?` and `[` between
+brackets. A directory named with such a character, as `[id]/`, is written
+`':(literal)[id]'/`, and `Tab` goes on inside it. Outside Windows the same applies
+to `\`.
+
 For this, Git is started when `Tab` is pressed, without optional locks or file
 system monitor, and is given 500 ms. All file names are completed as before when
 Git is absent, slow or fails, when there are more than 20,000 changes or 1 MiB of

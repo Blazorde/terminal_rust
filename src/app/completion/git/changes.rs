@@ -20,6 +20,8 @@ const TIMEOUT: Duration = Duration::from_millis(500);
 /// A longer answer is not used: a part of the changes would pass for all of them.
 const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 const MAX_ENTRIES: usize = 20_000;
+/// Pathspec magic that makes Git take the rest of a path as it is written.
+const LITERAL: &str = ":(literal)";
 
 /// Which changes the command being typed can act on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -146,25 +148,25 @@ impl Runner {
         selection: Selection,
         word: &str,
     ) -> Option<(usize, Vec<Pair>)> {
-        let path = split_whole_path(word, cfg!(windows));
-        let typed = Path::new(&path.directory);
-        if path.home || typed.has_root() || typed.is_absolute() {
+        let windows = cfg!(windows);
+        let typed = Typed::read(word, windows);
+        let start = typed.path.start;
+        let relative = Path::new(&typed.directory);
+        if typed.path.home || relative.has_root() || relative.is_absolute() {
             return None;
         }
         let deadline = Instant::now() + self.timeout;
         // `git status` names the files from the top of the working tree.
         let prefix = self.output(directory, &["rev-parse", "--show-prefix"], deadline)?;
         let prefix = std::str::from_utf8(&prefix).ok()?.trim_end_matches('\n');
-        let windows = cfg!(windows);
-        let written = from_top(prefix, &path.directory, windows)?;
-        let base = from_top(prefix, &unescape(&path.directory, windows), windows)?;
+        let base = from_top(prefix, &typed.directory, windows)?;
         // A directory typed so that Git reads something else is not completed.
         let separator = |character| character == '/' || (windows && character == '\\');
-        if path.directory.starts_with(['-', ':'])
-            || (path.directory.split(separator))
-                .any(|part| escape(&unescape(part, windows), windows) != part)
+        if !typed.literal
+            && (typed.directory.starts_with(['-', ':'])
+                || (typed.directory.split(separator)).any(|part| escape(part, windows) != part))
         {
-            return Some((path.start, Vec::new()));
+            return Some((start, Vec::new()));
         }
         let status = self.output(
             directory,
@@ -183,13 +185,46 @@ impl Runner {
         let found = CASES
             .into_iter()
             .map(|case| {
-                candidates(&names, &path, case, |name| {
-                    pathspec(&status, &base, &written, name, windows)
+                candidates(&names, &typed, case, windows, |name| {
+                    pattern(&status, &base, name, windows)
                 })
             })
             .find(|found| !found.is_empty())
             .unwrap_or_default();
-        Some((path.start, found))
+        Some((start, found))
+    }
+}
+
+/// The path being typed, the magic set aside.
+struct Typed<'a> {
+    path: PathWord<'a>,
+    /// The quote the whole word starts with.
+    quote: Option<char>,
+    directory: String,
+    name: String,
+    /// Whether the magic was typed, so that every name is taken as it is.
+    literal: bool,
+}
+
+impl<'a> Typed<'a> {
+    fn read(word: &'a str, windows: bool) -> Self {
+        let path = split_whole_path(word, windows);
+        // The magic holds no separator: without a directory it is in the name.
+        let (directory, name, literal) = match path.directory.strip_prefix(LITERAL) {
+            Some(directory) => (directory, path.name.as_str(), true),
+            None => match path.name.strip_prefix(LITERAL) {
+                Some(name) if path.directory.is_empty() => ("", name, true),
+                _ => (path.directory.as_str(), path.name.as_str(), false),
+            },
+        };
+        let (directory, name) = (directory.to_string(), name.to_string());
+        Self {
+            quote: word[..path.start].chars().next(),
+            path,
+            directory,
+            name,
+            literal,
+        }
     }
 }
 
@@ -256,71 +291,48 @@ fn escape(name: &str, windows: bool) -> String {
     escaped
 }
 
-fn unescape(path: &str, windows: bool) -> String {
-    let path = path.replace("[*]", "*").replace("[?]", "?");
-    let path = if windows {
-        path
-    } else {
-        path.replace(r"[\\]", r"\")
-    };
-    path.replace("[[]", "[")
-}
-
 /// What to write after the typed directory so that Git acts on `name` only
 /// (ADR-0037). `None` when Git would also take another file for it.
-fn pathspec(
-    status: &[u8],
-    base: &[String],
-    written: &[String],
-    name: &str,
-    windows: bool,
-) -> Option<String> {
+fn pattern(status: &[u8], base: &[String], name: &str, windows: bool) -> Option<String> {
     let escaped = escape(name, windows);
     // Git also compares a pattern as it is written.
-    let literal: Vec<&str> = written
+    let as_written: Vec<&str> = base
         .iter()
         .map(String::as_str)
         .chain([escaped.as_str()])
         .collect();
-    let real = base.iter().map(String::as_str).chain([name]);
     let taken = || {
         status.split(|&byte| byte == 0).any(|entry| {
             let Some(path) = entry.get(3..) else {
                 return false;
             };
             let mut parts = path.split(|&byte| byte == b'/');
-            literal
+            as_written
                 .iter()
                 .all(|wanted| parts.next() == Some(wanted.as_bytes()))
         })
     };
-    (literal.iter().copied().eq(real) || !taken()).then_some(escaped)
+    (escaped == name || !taken()).then_some(escaped)
 }
 
 fn candidates(
     names: &BTreeSet<(String, bool)>,
-    path: &PathWord<'_>,
+    typed: &Typed<'_>,
     case: Case,
-    pathspec: impl Fn(&str) -> Option<String>,
+    windows: bool,
+    pattern: impl Fn(&str) -> Option<String>,
 ) -> Vec<Pair> {
-    let separator = path.separator.unwrap_or(MAIN_SEPARATOR);
     names
         .iter()
         .filter(|(name, _)| {
-            let hidden = name.starts_with('.') && !path.name.starts_with('.');
+            let hidden = name.starts_with('.') && !typed.name.starts_with('.');
             // What `Tab` already wrote of a pattern still names its file.
-            let typed = case.starts_with(name, &path.name)
-                || case.starts_with(&escape(name, cfg!(windows)), &path.name);
-            !hidden && typed
+            let matches = case.starts_with(name, &typed.name)
+                || (!typed.literal && case.starts_with(&escape(name, windows), &typed.name));
+            !hidden && matches
         })
         .filter_map(|(name, is_directory)| {
-            let mut written = pathspec(name)?;
-            // A first `-` makes an option, a first `:` pathspec magic.
-            if path.directory.is_empty() && written.starts_with(['-', ':']) {
-                written.insert_str(0, "./");
-            }
-            let mut pair =
-                files::candidate(path, written, *is_directory, separator, cfg!(windows))?;
+            let mut pair = candidate(typed, name, *is_directory, windows, &pattern)?;
             pair.display = name.clone();
             if *is_directory {
                 pair.display.push(MAIN_SEPARATOR);
@@ -328,4 +340,81 @@ fn candidates(
             Some(pair)
         })
         .collect()
+}
+
+/// `name` put in the word typed, so that Git acts on it only.
+fn candidate(
+    typed: &Typed<'_>,
+    name: &str,
+    is_directory: bool,
+    windows: bool,
+    pattern: impl Fn(&str) -> Option<String>,
+) -> Option<Pair> {
+    let path = &typed.path;
+    let separator = path.separator.unwrap_or(MAIN_SEPARATOR);
+    let write = |path: &PathWord<'_>, name: String| {
+        files::candidate(path, name, is_directory, separator, windows)
+    };
+    // Git matches no file of a directory against a pattern that names the directory.
+    if typed.literal || (is_directory && escape(name, windows) != name) {
+        if path.directory.starts_with(LITERAL) {
+            return write(path, name.to_string());
+        }
+        // The magic comes first: the whole path is written again.
+        let directory = if windows {
+            typed.directory.replace('\\', "/")
+        } else {
+            typed.directory.clone()
+        };
+        let whole = PathWord {
+            start: path.start,
+            kept: "",
+            directory: String::new(),
+            name: String::new(),
+            quote: typed.quote,
+            separator: path.separator,
+            home: false,
+        };
+        return write(&whole, format!("{LITERAL}{directory}{name}"));
+    }
+    let mut written = pattern(name)?;
+    // A first `-` makes an option, a first `:` pathspec magic.
+    if path.directory.is_empty() && written.starts_with(['-', ':']) {
+        written.insert_str(0, "./");
+    }
+    write(path, written)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::parser::parse_words;
+
+    /// The word once the Windows completion has put `name` in `word`.
+    fn windows_tab(word: &str, name: &str, is_directory: bool) -> String {
+        let typed = Typed::read(word, true);
+        let unchanged = |name: &str| Some(name.to_string());
+        let pair = candidate(&typed, name, is_directory, true, unchanged).expect("candidate");
+        format!("{}{}", &word[..typed.path.start], pair.replacement)
+    }
+
+    #[test]
+    fn a_windows_path_keeps_the_magic_in_front_of_its_separators() {
+        let directory = windows_tab("sub\\[", "[id]", true);
+        assert_eq!(directory, "':(literal)sub/[id]'\\");
+        let file = windows_tab(&directory, "-x", false);
+        assert_eq!(file, "':(literal)sub/[id]'\\-x");
+        let quoted = windows_tab("'sub\\'[", "[id]", true);
+        assert_eq!(quoted, "':(literal)sub/[id]\\");
+        // Git for Windows reads `\` as a separator.
+        for (written, read) in [
+            (directory, ":(literal)sub/[id]\\"),
+            (file, ":(literal)sub/[id]\\-x"),
+            (format!("{quoted}'"), ":(literal)sub/[id]\\"),
+        ] {
+            let words = parse_words(&written, &|_| None).expect(&written);
+            assert_eq!(words.len(), 1, "{written}");
+            assert_eq!((words[0].text.as_str(), &words[0].pattern), (read, &None));
+        }
+    }
 }

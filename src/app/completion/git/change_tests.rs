@@ -354,3 +354,135 @@ fn a_pattern_directory_stays_exact_and_an_ambiguous_name_is_not_offered() {
     write(&root, "[z", "new\n");
     assert_eq!(tab("git add [z"), Vec::<String>::new());
 }
+
+/// The entries of `git status` that are in `before` and no longer in `after`.
+fn gone(before: &str, after: &str) -> Vec<String> {
+    let after: Vec<&str> = after.split('\0').collect();
+    let mut entries: Vec<String> = before
+        .split('\0')
+        .filter(|entry| !after.contains(entry))
+        .map(str::to_string)
+        .collect();
+    entries.sort();
+    entries
+}
+
+#[test]
+fn a_directory_named_like_a_pattern_is_taken_alone_and_completes_further() {
+    // Each with a sibling that Git would take if the name were read as a pattern.
+    let mut cases = vec![("[id]", "i")];
+    if cfg!(unix) {
+        cases.extend([("a*", "ab"), ("a?", "ab"), ("b\\c", "bc")]);
+    }
+    for (name, sibling) in cases {
+        let sandbox = Sandbox::new("literalfolder");
+        let root = sandbox.repository("repo", &[]);
+        let folders = [name, sibling].map(|folder| [folder.to_string(), format!("sub/{folder}")]);
+        let folders = folders.concat();
+        let fill = |text: &str| {
+            for folder in &folders {
+                sandbox.directory(&format!("repo/{folder}"));
+                write(&root, &format!("{folder}/old"), text);
+            }
+        };
+        fill("one\n");
+        sandbox.git(&root, &["--literal-pathspecs", "add", "."]);
+        sandbox.git(&root, &["commit", "-q", "-m", "files"]);
+        let status = || sandbox.git_output(&root, &["status", "--porcelain", "-z", "-uall"]);
+        let inside = root.join("sub");
+        let places = [
+            (&root, "", name.to_string()),
+            (&inside, "", format!("sub/{name}")),
+            (&inside, "../", name.to_string()),
+        ];
+
+        for (from, up, target) in places {
+            for command in ["add", "restore", "restore --staged"] {
+                for alone in [true, false] {
+                    sandbox.git(&root, &["reset", "-q"]);
+                    fill("two, longer\n");
+                    for folder in &folders {
+                        write(&root, &format!("{folder}/new"), "new\n");
+                    }
+                    if command == "restore --staged" {
+                        sandbox.git(&root, &["--literal-pathspecs", "add", "."]);
+                    }
+                    let tab = |line: &str| completed(isolated(&sandbox), from, line);
+
+                    let mut lines = tab(&format!("git {command} {up}"));
+                    lines.retain(|line| line.contains(":(literal)"));
+                    assert_eq!(lines.len(), 1, "{name} {command}: {lines:?}");
+                    let mut line = lines.remove(0);
+                    let changed = format!("{target}/old");
+                    let added = format!("{target}/new");
+                    let mut wanted = match command {
+                        "add" => vec![format!(" M {changed}"), format!("?? {added}")],
+                        "restore" => vec![format!(" M {changed}")],
+                        _ => vec![format!("A  {added}"), format!("M  {changed}")],
+                    };
+                    if !alone {
+                        // The next `Tab` descends into the directory.
+                        let files = tab(&line);
+                        assert_eq!(files.len(), wanted.len(), "{line}: {files:?}");
+                        line = files
+                            .into_iter()
+                            .find(|file| file.trim_end_matches('\'').ends_with("old"))
+                            .expect("the changed file");
+                        wanted.retain(|entry| entry.ends_with("/old"));
+                    }
+                    let before = status();
+                    let arguments = words(&line);
+                    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+                    sandbox.git(from, &arguments);
+
+                    wanted.sort();
+                    assert_eq!(gone(&before, &status()), wanted, "{line}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_magic_covers_the_whole_path_and_stays_through_the_next_tabs() {
+    let sandbox = Sandbox::new("literalnested");
+    let root = sandbox.repository("repo", &[]);
+    for folder in ["plain/[id]/[slug]", "[ab]", "[abc]"] {
+        sandbox.directory(&format!("repo/{folder}"));
+        write(&root, &format!("{folder}/page"), "new\n");
+    }
+    let tab = |line: &str| completed(isolated(&sandbox), &root, line);
+
+    for typed in ["git add plain/", "git add 'plain/", "git add \"plain/"] {
+        let mut line = typed.to_string();
+        for _ in 0..3 {
+            let mut lines = tab(&line);
+            assert_eq!(lines.len(), 1, "{line}: {lines:?}");
+            line = lines.remove(0);
+        }
+        let arguments = words(&line);
+        assert_eq!(
+            arguments,
+            ["add", ":(literal)plain/[id]/[slug]/page"],
+            "{line}"
+        );
+    }
+
+    // What two names share ends inside the magic form, which the next `Tab` reads.
+    for typed in ["git add ':(literal)[ab", "git add \":(literal)[ab"] {
+        let read: Vec<_> = tab(typed).iter().map(|line| words_of_open(line)).collect();
+        assert_eq!(read.len(), 2, "{typed}: {read:?}");
+        assert!(
+            read.iter().all(|word| word.starts_with(":(literal)[ab")),
+            "{read:?}"
+        );
+    }
+}
+
+/// The argument of a line whose last word, a directory, has its quote still open.
+fn words_of_open(line: &str) -> String {
+    let quote = if line.contains('\'') { '\'' } else { '"' };
+    // A Windows `\` would escape the closing quote.
+    let open = line.trim_end_matches(['/', '\\']);
+    words(&format!("{open}{quote}")).pop().expect("a word")
+}

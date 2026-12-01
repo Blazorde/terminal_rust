@@ -99,6 +99,14 @@ written form also names as it is, and nothing is offered after a typed directory
 that Git would read as an option or a pattern. Ordinary file completion does not
 do this.
 
+A directory cannot be named that way: Git does not apply a pattern that names a
+directory to the files in it, and refuses `git add '[[]id]/'`. A directory whose
+name holds one of those characters, and what is completed inside it, is written
+`:(literal)` followed by the typed path and the real names, quoted, as in
+`':(literal)[id]'/`. On Windows the `\` of the typed directory become `/` when
+`:(literal)` is first put in front. A word that starts with `:(literal)` is
+completed with real names only.
+
 ## Options considered
 
 - Ask Git (`git remote`, `git stash list`, `git branch`): follows the included and
@@ -110,6 +118,9 @@ do this.
   the index formats, the ignore rules and the conversions of Git.
 - Offer all files after the changed ones, or when none matches: the changes would
   be lost among them.
+- Write `:(literal)` for every name that needs it, files included: one form, but
+  the whole typed path would be rewritten where a pattern in its last name is
+  enough.
 - Fall back to the current directory when the value of `-C` is unknown: it would
   offer the names of another repository.
 
@@ -148,6 +159,10 @@ without `--ignore-submodules=dirty`. A copy of an untrusted repository, its
 - When several references, remotes or branches that must be quoted or escaped
   share a start, the first `Tab` writes that start and the next one no longer
   recognises it. Only stash entries handle this.
+- Only the completion of changed files reads `:(literal)`. When Git is not asked
+  or gives no answer, for instance after `git add -f`, nothing is completed after
+  it. With `GIT_LITERAL_PATHSPECS` set, Git takes it for part of the name and
+  refuses the line.
 - With the reftable backend there are no references, branches or stash entries.
   Remotes stay in `config` and should still be completed; this is deduced from the
   code and not tested.
@@ -169,6 +184,11 @@ without `--ignore-submodules=dirty`. A copy of an untrusted repository, its
 ## Validation
 
 - Tests on real repositories made by `git init` with an isolated configuration.
+  They run `git add`, `restore` and `restore --staged` on directories named like
+  patterns, alone and for a file inside, from the top and from a subdirectory.
+- The lines written for Windows are read back by the parser in a test that runs
+  on every system. That Git for Windows takes their `\` for a separator is read
+  from its source and not tested alone.
 - An integration test runs, with the shell binary, the lines that `Tab` writes for
   stash entries.
 - Mutations of the main rules make tests fail, among them removing the file
@@ -177,4 +197,4 @@ without `--ignore-submodules=dirty`. A copy of an untrusted repository, its
   repository whose monitor would run.
 - `Tab` after `git add` and `git restore` was tried with the shell in a
   pseudo-terminal.
-- Validation was done on Linux. Nothing was run on Windows or macOS.
+- Validation was done on Linux. Nothing was tried by hand on Windows or macOS.

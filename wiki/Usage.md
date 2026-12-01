@@ -688,7 +688,8 @@ After `git add`, only modified, deleted and untracked files are offered, with th
 directories that hold them. `git restore` gets the files changed in the working
 tree, and `git restore --staged` the staged ones. Git is run for this when `Tab`
 is pressed: if it is slow, absent or fails, or with options such as `--force` or
-`--source`, all files are offered.
+`--source`, all files are offered. A directory such as `[id]/`, which Git would
+read as a pattern, is written `':(literal)[id]'/`.
 
 Plugins are declarative extensions described by local manifests. `plugins list`
 shows their status and requested permissions; `plugin` is an alias for
