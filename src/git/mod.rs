@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 use crate::utils::job_control::{self, Finished};
 
+pub(crate) mod query;
+
 /// How long the prompt waits for `git status` before leaving the segment out.
 const PROMPT_GIT_TIMEOUT: Duration = Duration::from_millis(1500);
 

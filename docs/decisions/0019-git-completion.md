@@ -4,6 +4,10 @@
 - Date: 2026-11-21
 - Partly replaced: options (points 4 and 6) are completed since
   [ADR-0036](0036-smarter-completion.md)
+- Partly replaced: remotes, stash entries and `git -C` (point 6), and parts of
+  points 2 and 4, by [ADR-0037](0037-git-completion-remotes-stash-and-directory.md)
+- Partly replaced: for `git add` and `git restore`, Git is started (point 3) and
+  only changed files are offered (point 4), by the same ADR-0037
 - Decision makers: Terminal Rust team
 
 ## Context
